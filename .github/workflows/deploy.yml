@@ -1,0 +1,46 @@
+name: Deploy site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          set -e
+          mkdir site
+          cp index.html privacy.html site/
+          O=https://raw.githubusercontent.com/athkari-app/athkari/main
+          for f in shot-home.webp shot-counter.webp shot-reminders.webp icon.png; do
+            curl -fsSL -o "site/$f" "$O/$f"
+          done
+          G=https://raw.githubusercontent.com/google/fonts/main/ofl
+          curl -fsSL -o site/Amiri-Regular.ttf $G/amiri/Amiri-Regular.ttf
+          curl -fsSL -o site/Amiri-Bold.ttf $G/amiri/Amiri-Bold.ttf
+          curl -fsSL -o site/ArefRuqaa-Bold.ttf $G/arefruqaa/ArefRuqaa-Bold.ttf
+          curl -fsSL -o site/OFL.txt $G/amiri/OFL.txt
+          curl -fsSL -o site/OFL-ruqaa.txt $G/arefruqaa/OFL.txt
+          curl -fsSL -o site/darb.apk https://github.com/athkari-app/athkari/releases/download/v1.0.3/darb.apk
+          SHA=4f98a58688ea4f91b5d7431a1bb67f11de157c6ff478a51d547092b169807fbd
+          echo "$SHA  site/darb.apk" | sha256sum -c -
+          test "$(stat -c %s site/darb.apk)" = "10884709"
+          touch site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
